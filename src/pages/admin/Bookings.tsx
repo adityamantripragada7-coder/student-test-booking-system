@@ -65,7 +65,7 @@ export const AdminBookings: React.FC = () => {
             status
           )}&date=${encodeURIComponent(date)}`
         ),
-        api.get('/results?limit=100'),
+        api.get('/results?limit=1000'),
       ]);
 
       if (bookingsRes.success) {
@@ -89,14 +89,17 @@ export const AdminBookings: React.FC = () => {
     fetchBookings(1, search, statusFilter, dateFilter);
   }, []);
 
-  // Map of studentId -> latest result
-  const resultsByStudentId = useMemo(() => {
+  // Map of bookingId -> published result for that specific booking
+  const resultsByBookingId = useMemo(() => {
     const map: Record<string, Result> = {};
     for (const r of existingResults) {
-      const student = typeof r.student === 'object' ? r.student : null;
-      const sId = student?.studentId || r.studentId;
-      if (sId) {
-        map[sId.toUpperCase()] = r;
+      const bId = r.booking
+        ? (typeof r.booking === 'object' && (r.booking as any)._id
+            ? (r.booking as any)._id.toString()
+            : r.booking.toString())
+        : null;
+      if (bId) {
+        map[bId] = r;
       }
     }
     return map;
@@ -198,8 +201,8 @@ export const AdminBookings: React.FC = () => {
       : `${syllabusName}`;
     setResultTestName(defaultTestName);
 
-    // If an existing result exists, prefill its Memory/Mistakes grades
-    const existing = student ? resultsByStudentId[student.studentId.toUpperCase()] : null;
+    // If an existing result exists for THIS booking, prefill its Memory/Mistakes grades
+    const existing = booking._id ? resultsByBookingId[booking._id] : null;
     if (existing) {
       setResultMemoryGrade(existing.memoryGrade || existing.grade || '');
       setResultMistakesGrade(existing.mistakesGrade || existing.grade || '');
@@ -456,8 +459,7 @@ export const AdminBookings: React.FC = () => {
                 {group.bookings.map((booking) => {
                   const student = typeof booking.student === 'object' ? booking.student : null;
                   const slot = typeof booking.slot === 'object' ? booking.slot : null;
-                  const studentId = student?.studentId?.toUpperCase() || '';
-                  const existingResult = studentId ? resultsByStudentId[studentId] : null;
+                  const existingResult = booking._id ? resultsByBookingId[booking._id] : null;
                   const isCopied = copiedId === booking._id;
 
                   return (
@@ -500,12 +502,20 @@ export const AdminBookings: React.FC = () => {
                           <span className="text-slate-300">•</span>
                           <span className="text-slate-400">Booked: {new Date(booking.bookedAt || booking.createdAt).toLocaleDateString()}</span>
 
-                          {existingResult && (
+                          {existingResult ? (
                             <>
                               <span className="text-slate-300">•</span>
                               <span className="inline-flex items-center space-x-1 font-semibold text-emerald-700">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                                 <span>Published: Mem: {existingResult.memoryGrade || existingResult.grade} | Mist: {existingResult.mistakesGrade || existingResult.grade}</span>
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="text-slate-300">•</span>
+                              <span className="inline-flex items-center space-x-1 font-medium text-amber-700">
+                                <Clock className="w-3.5 h-3.5 text-amber-500" />
+                                <span>Result Pending</span>
                               </span>
                             </>
                           )}
@@ -537,7 +547,7 @@ export const AdminBookings: React.FC = () => {
                           }`}
                         >
                           <Award className="w-3.5 h-3.5" />
-                          <span>{existingResult ? `Result: ${existingResult.grade}` : 'Post Result'}</span>
+                          <span>{existingResult ? `Result: ${existingResult.grade || existingResult.memoryGrade}` : 'Post Result'}</span>
                         </button>
 
                         {/* Cancel Booking (if active) */}
@@ -566,8 +576,7 @@ export const AdminBookings: React.FC = () => {
             {bookings.map((booking) => {
               const student = typeof booking.student === 'object' ? booking.student : null;
               const slot = typeof booking.slot === 'object' ? booking.slot : null;
-              const studentId = student?.studentId?.toUpperCase() || '';
-              const existingResult = studentId ? resultsByStudentId[studentId] : null;
+              const existingResult = booking._id ? resultsByBookingId[booking._id] : null;
               const isCopied = copiedId === booking._id;
 
               return (
@@ -612,9 +621,14 @@ export const AdminBookings: React.FC = () => {
                     <p className="text-[11px] text-slate-400 pt-0.5">
                       Booked on: {new Date(booking.bookedAt || booking.createdAt).toLocaleDateString()}
                     </p>
-                    {existingResult && (
+                    {existingResult ? (
                       <p className="text-[11px] font-semibold text-emerald-700">
                         ✓ Published: Mem: {existingResult.memoryGrade || existingResult.grade} | Mist: {existingResult.mistakesGrade || existingResult.grade}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] font-medium text-amber-700 flex items-center space-x-1">
+                        <Clock className="w-3 h-3 text-amber-500" />
+                        <span>Result Pending</span>
                       </p>
                     )}
                   </div>
@@ -642,7 +656,7 @@ export const AdminBookings: React.FC = () => {
                         }`}
                       >
                         <Award className="w-3.5 h-3.5" />
-                        <span>{existingResult ? `Result: ${existingResult.grade}` : 'Post Result'}</span>
+                        <span>{existingResult ? `Result: ${existingResult.grade || existingResult.memoryGrade}` : 'Post Result'}</span>
                       </button>
 
                       {booking.status === 'active' && (
@@ -678,8 +692,7 @@ export const AdminBookings: React.FC = () => {
                   {bookings.map((booking) => {
                     const student = typeof booking.student === 'object' ? booking.student : null;
                     const slot = typeof booking.slot === 'object' ? booking.slot : null;
-                    const studentId = student?.studentId?.toUpperCase() || '';
-                    const existingResult = studentId ? resultsByStudentId[studentId] : null;
+                    const existingResult = booking._id ? resultsByBookingId[booking._id] : null;
                     const isCopied = copiedId === booking._id;
 
                     return (

@@ -243,7 +243,11 @@ export const StudentDashboard: React.FC = () => {
             </div>
           </div>
           <p className="text-base sm:text-lg font-extrabold text-brand-600">
-            {latestResult ? latestResult.grade || 'Published' : 'Pending'}
+            {latestResult
+              ? latestResult.memoryGrade && latestResult.mistakesGrade
+                ? `Mem: ${latestResult.memoryGrade} | Mist: ${latestResult.mistakesGrade}`
+                : latestResult.grade || 'Published'
+              : 'Pending'}
           </p>
           <span className="text-[11px] text-slate-400 block truncate">
             {latestResult ? latestResult.testName : 'Awaiting first test'}
@@ -390,7 +394,7 @@ export const StudentDashboard: React.FC = () => {
                       <h3 className="text-sm sm:text-base font-bold text-slate-900">{latestResult.testName}</h3>
                     </div>
                     <span className="text-[11px] font-medium text-slate-400">
-                      {new Date(latestResult.dateUploaded).toLocaleDateString()}
+                      Uploaded on {new Date(latestResult.dateUploaded || (latestResult as any).updatedAt || (latestResult as any).createdAt).toLocaleDateString()}
                     </span>
                   </div>
 
@@ -402,7 +406,7 @@ export const StudentDashboard: React.FC = () => {
                         <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                       </div>
                       <div>
-                        <Badge status={latestResult.grade || 'A+'} className="text-sm px-3 py-0.5" />
+                        <Badge status={latestResult.memoryGrade || latestResult.grade || '—'} className="text-sm px-3 py-0.5" />
                       </div>
                     </div>
 
@@ -412,7 +416,7 @@ export const StudentDashboard: React.FC = () => {
                         <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                       </div>
                       <div>
-                        <Badge status={latestResult.grade || 'A+'} className="text-sm px-3 py-0.5" />
+                        <Badge status={latestResult.mistakesGrade || latestResult.grade || '—'} className="text-sm px-3 py-0.5" />
                       </div>
                     </div>
                   </div>

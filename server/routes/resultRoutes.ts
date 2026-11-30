@@ -41,11 +41,25 @@ router.get('/booked-students', authenticateToken, requireAdmin, async (req: Auth
       const slot = (r.slot as any);
       const booking = (r.booking as any);
 
-      if (r.booking) {
-        coveredBookingIds.add(r.booking.toString());
+      // Extract string IDs (handling populated objects vs raw IDs safely)
+      const bookingIdVal = booking
+        ? (booking._id ? booking._id.toString() : booking.toString())
+        : (r.booking ? (r.booking._id ? r.booking._id.toString() : r.booking.toString()) : '');
+
+      if (bookingIdVal) {
+        coveredBookingIds.add(bookingIdVal);
       }
-      if (student._id && (r.slot || r.slotDate)) {
-        coveredStudentSlotKeys.add(`${student._id.toString()}_${r.slot ? r.slot.toString() : r.slotDate}`);
+
+      const studentIdVal = student._id
+        ? student._id.toString()
+        : (r.student ? (r.student._id ? r.student._id.toString() : r.student.toString()) : '');
+
+      const slotIdVal = slot
+        ? (slot._id ? slot._id.toString() : slot.toString())
+        : (r.slot ? (r.slot._id ? r.slot._id.toString() : r.slot.toString()) : (r.slotDate || ''));
+
+      if (studentIdVal && slotIdVal) {
+        coveredStudentSlotKeys.add(`${studentIdVal}_${slotIdVal}`);
       }
 
       const candidateId = student.studentId || r.studentId || 'N/A';
@@ -58,12 +72,12 @@ router.get('/booked-students', authenticateToken, requireAdmin, async (req: Auth
       const syllabusTag = (booking && booking.syllabus) || r.syllabus || r.testName || 'General Syllabus';
 
       publishedRecords.push({
-        bookingId: booking ? booking._id.toString() : (r.booking ? r.booking.toString() : `res-${r._id}`),
-        studentDbId: student._id ? student._id.toString() : (r.student ? r.student.toString() : ''),
+        bookingId: bookingIdVal || (r._id ? r._id.toString() : `res-${r._id}`),
+        studentDbId: studentIdVal,
         studentId: candidateId,
         studentName: candidateName,
         studentPhone: candidatePhone,
-        slotId: slot ? slot._id.toString() : (r.slot ? r.slot.toString() : ''),
+        slotId: slotIdVal,
         slotTitle: sessionTitle,
         slotDate: sessionDate,
         slotTime: sessionTime,
@@ -98,10 +112,15 @@ router.get('/booked-students', authenticateToken, requireAdmin, async (req: Auth
       if (!student) continue;
 
       const bookingIdStr = b._id.toString();
-      const studentSlotKey = `${student._id.toString()}_${slot ? slot._id.toString() : ''}`;
+      const studentIdStr = student._id.toString();
+      const slotIdStr = slot ? (slot._id ? slot._id.toString() : slot.toString()) : '';
+      const studentSlotKey = `${studentIdStr}_${slotIdStr}`;
 
       // If this booking or student-slot already has a published result, skip adding a duplicate pending row
-      if (coveredBookingIds.has(bookingIdStr) || coveredStudentSlotKeys.has(studentSlotKey)) {
+      if (
+        coveredBookingIds.has(bookingIdStr) ||
+        (slotIdStr && coveredStudentSlotKeys.has(studentSlotKey))
+      ) {
         continue;
       }
 
@@ -235,7 +254,14 @@ router.get('/my', authenticateToken, requireStudent, async (req: AuthRequest, re
     })
       .populate('slot', 'testTitle testDate startTime endTime location')
       .populate('booking', 'syllabus bookedAt status')
-      .sort({ dateUploaded: -1 });
+      .lean();
+
+    // Sort strictly by recently uploaded evaluation timestamp (latest upload first)
+    results.sort((a: any, b: any) => {
+      const timeA = new Date(a.dateUploaded || a.updatedAt || a.createdAt || 0).getTime();
+      const timeB = new Date(b.dateUploaded || b.updatedAt || b.createdAt || 0).getTime();
+      return timeB - timeA;
+    });
 
     const latestResult = results.length > 0 ? results[0] : null;
     return res.json({ success: true, latestResult, history: results });

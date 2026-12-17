@@ -87,9 +87,25 @@ export const StudentMyResults: React.FC = () => {
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div className="space-y-1.5">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-white">{latestResult.testName}</h2>
-              <p className="text-xs sm:text-sm text-slate-300">
+            <div className="space-y-2">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-white">
+                {latestResult.syllabus || latestResult.testName}
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-300">
+                {latestResult.slotDate && (
+                  <span className="inline-flex items-center space-x-1.5">
+                    <CalendarDays className="w-4 h-4 text-brand-300" />
+                    <span>Test Date: {latestResult.slotDate}</span>
+                  </span>
+                )}
+                {latestResult.slotTime && (
+                  <span className="inline-flex items-center space-x-1.5">
+                    <Clock className="w-4 h-4 text-brand-300" />
+                    <span>Slot: {latestResult.slotTime}</span>
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-300">
                 Published on {new Date(latestResult.dateUploaded).toLocaleDateString()}
               </p>
               {latestResult.marksObtained !== null && latestResult.marksObtained !== undefined && (
@@ -160,8 +176,14 @@ export const StudentMyResults: React.FC = () => {
                   <div className="space-y-1">
                     <div className="flex items-center space-x-1.5 text-slate-900 font-bold text-sm">
                       <BookOpen className="w-4 h-4 text-brand-600 shrink-0" />
-                      <span>{r.testName}</span>
+                      <span>{r.syllabus || r.testName}</span>
                     </div>
+                    {(r.slotDate || r.slotTime) && (
+                      <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-600">
+                        {r.slotDate && <span>Date: {r.slotDate}</span>}
+                        {r.slotTime && <span>&bull; Slot: {r.slotTime}</span>}
+                      </div>
+                    )}
                     <span className="text-[11px] text-slate-400 block">
                       Published on {new Date(r.dateUploaded).toLocaleDateString()}
                     </span>
@@ -233,7 +255,16 @@ export const StudentMyResults: React.FC = () => {
                       <td className="px-6 py-4 font-semibold text-slate-900">
                         <div className="flex items-center space-x-2">
                           <BookOpen className="w-4 h-4 text-brand-600 shrink-0" />
-                          <span>{r.testName}</span>
+                          <div>
+                            <span>{r.syllabus || r.testName}</span>
+                            {(r.slotDate || r.slotTime) && (
+                              <p className="text-[11px] font-normal text-slate-500 mt-0.5">
+                                {r.slotDate ? `Date: ${r.slotDate}` : ''}
+                                {r.slotDate && r.slotTime ? ' • ' : ''}
+                                {r.slotTime ? `Slot: ${r.slotTime}` : ''}
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="px-6 py-4">

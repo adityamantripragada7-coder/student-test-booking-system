@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { Admin } from '../models/Admin.js';
 import { Student } from '../models/Student.js';
+import { Teacher } from '../models/Teacher.js';
 import { authenticateToken, AuthRequest, getJwtSecret } from '../middleware/auth.js';
 import { isDatabaseConnected } from '../db.js';
 import { getNextStudentId, formatStudentId } from '../utils/studentIdGenerator.js';
@@ -278,6 +279,192 @@ router.post('/student/login', async (req: Request, res: Response) => {
   }
 });
 
+// Teacher Self-Registration (Public - starts in PENDING approval status)
+router.post('/teacher/register', async (req: Request, res: Response) => {
+  try {
+    if (!isDatabaseConnected()) {
+      return res.status(503).json({
+        success: false,
+        message: 'Persistent database is not connected. Teacher registration cannot be completed right now.',
+      });
+    }
+
+    const { name, teacherId, email, phone, password, confirmPassword } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: 'Teacher Full Name is required.' });
+    }
+    if (!teacherId || !teacherId.trim()) {
+      return res.status(400).json({ success: false, message: 'Teacher ID is required.' });
+    }
+    if (email && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid Email Address.' });
+    }
+    if (!phone || !phone.trim()) {
+      return res.status(400).json({ success: false, message: 'Phone Number is required.' });
+    }
+    if (!password || password.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+    }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'Passwords do not match.' });
+    }
+
+    const formattedTeacherId = teacherId.toUpperCase().trim();
+    const formattedEmail = email && email.trim() ? email.toLowerCase().trim() : undefined;
+
+    const existingTeacherId = await Teacher.findOne({ teacherId: formattedTeacherId });
+    if (existingTeacherId) {
+      return res.status(409).json({
+        success: false,
+        message: `Teacher ID "${formattedTeacherId}" is already registered. Please use a different Teacher ID.`,
+      });
+    }
+
+    if (formattedEmail) {
+      const existingEmail = await Teacher.findOne({ email: formattedEmail });
+      if (existingEmail) {
+        return res.status(409).json({
+          success: false,
+          message: `Email address "${formattedEmail}" is already registered.`,
+        });
+      }
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(password, salt);
+
+    const teacherDocPayload: any = {
+      teacherId: formattedTeacherId,
+      name: name.trim(),
+      phone: phone.trim(),
+      passwordHash,
+      approvalStatus: 'pending',
+      accountStatus: 'active',
+      registrationDate: new Date(),
+    };
+    if (formattedEmail) {
+      teacherDocPayload.email = formattedEmail;
+    }
+
+    let createdTeacher;
+    try {
+      createdTeacher = await Teacher.create(teacherDocPayload);
+    } catch (createErr: any) {
+      // Upgrade any legacy non-sparse email_1 index to sparse automatically and retry once
+      if (createErr.code === 11000 && createErr.message?.includes('email')) {
+        await Teacher.collection.dropIndex('email_1').catch(() => {});
+        await Teacher.syncIndexes().catch(() => {});
+        createdTeacher = await Teacher.create(teacherDocPayload);
+      } else {
+        throw createErr;
+      }
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: 'Your registration has been submitted successfully. Please wait for Admin approval.',
+      teacher: {
+        id: createdTeacher._id,
+        teacherId: createdTeacher.teacherId,
+        name: createdTeacher.name,
+        email: createdTeacher.email || '',
+        phone: createdTeacher.phone,
+        approvalStatus: createdTeacher.approvalStatus,
+        accountStatus: createdTeacher.accountStatus,
+      },
+    });
+  } catch (error: any) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'Teacher ID is already registered.',
+      });
+    }
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error during teacher registration.' });
+  }
+});
+
+// Teacher Login (Only Approved & Active teachers may log in)
+router.post('/teacher/login', async (req: Request, res: Response) => {
+  try {
+    if (!isDatabaseConnected()) {
+      return res.status(503).json({
+        success: false,
+        message: 'Persistent database is not connected. Teacher login unavailable.',
+      });
+    }
+
+    const { teacherId, password } = req.body;
+
+    if (!teacherId || !teacherId.trim() || !password) {
+      return res.status(400).json({ success: false, message: 'Teacher ID and password are required.' });
+    }
+
+    const formattedId = teacherId.toUpperCase().trim();
+    const teacher = await Teacher.findOne({ teacherId: formattedId });
+
+    if (!teacher) {
+      return res.status(401).json({ success: false, message: 'Invalid Teacher ID or password.' });
+    }
+
+    const isMatch = await bcrypt.compare(password, teacher.passwordHash);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Invalid Teacher ID or password.' });
+    }
+
+    if (teacher.approvalStatus === 'pending') {
+      return res.status(403).json({
+        success: false,
+        approvalStatus: 'pending',
+        message: 'Your account is awaiting Admin approval.',
+      });
+    }
+
+    if (teacher.approvalStatus === 'rejected') {
+      const reasonText = teacher.rejectionReason ? ` Reason: ${teacher.rejectionReason}` : '';
+      return res.status(403).json({
+        success: false,
+        approvalStatus: 'rejected',
+        message: `Your account registration has been rejected by the Administrator.${reasonText}`,
+      });
+    }
+
+    if (teacher.accountStatus !== 'active') {
+      return res.status(403).json({
+        success: false,
+        accountStatus: 'inactive',
+        message: 'Your teacher account has been deactivated. Please contact the Administrator.',
+      });
+    }
+
+    const token = jwt.sign(
+      { id: teacher._id, role: 'teacher', teacherId: teacher.teacherId, name: teacher.name },
+      getJwtSecret(),
+      { expiresIn: '7d' }
+    );
+
+    return res.json({
+      success: true,
+      message: 'Teacher login successful.',
+      token,
+      user: {
+        id: teacher._id,
+        role: 'teacher',
+        teacherId: teacher.teacherId,
+        name: teacher.name,
+        email: teacher.email,
+        phone: teacher.phone,
+        approvalStatus: teacher.approvalStatus,
+        accountStatus: teacher.accountStatus,
+        registrationDate: teacher.registrationDate,
+      },
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // Verify token
 router.get('/me', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
@@ -296,6 +483,26 @@ router.get('/me', authenticateToken, async (req: AuthRequest, res: Response) => 
       return res.json({
         success: true,
         user: { id: admin._id, role: 'admin', username: admin.username, name: admin.name, email: admin.email },
+      });
+    } else if (req.user.role === 'teacher') {
+      const teacher = await Teacher.findById(req.user.id).select('-passwordHash');
+      if (!teacher) return res.status(404).json({ success: false, message: 'Teacher not found in database' });
+      if (teacher.approvalStatus !== 'approved' || teacher.accountStatus !== 'active') {
+        return res.status(403).json({ success: false, message: 'Teacher account is not approved or active.' });
+      }
+      return res.json({
+        success: true,
+        user: {
+          id: teacher._id,
+          role: 'teacher',
+          teacherId: teacher.teacherId,
+          name: teacher.name,
+          email: teacher.email,
+          phone: teacher.phone,
+          approvalStatus: teacher.approvalStatus,
+          accountStatus: teacher.accountStatus,
+          registrationDate: teacher.registrationDate,
+        },
       });
     } else {
       const student = await Student.findById(req.user.id);

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, GraduationCap, Menu, UserCheck, ShieldCheck } from 'lucide-react';
+import { LogOut, GraduationCap, Menu, UserCheck, ShieldCheck, BookOpenCheck } from 'lucide-react';
 
 interface NavbarProps {
   onToggleSidebar?: () => void;
@@ -47,6 +47,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
                 <div className="p-1 rounded-lg bg-brand-100 text-brand-700">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
+              ) : user.role === 'teacher' ? (
+                <div className="p-1 rounded-lg bg-indigo-100 text-indigo-700">
+                  <BookOpenCheck className="w-4 h-4" />
+                </div>
               ) : (
                 <div className="p-1 rounded-lg bg-teal-100 text-teal-700">
                   <UserCheck className="w-4 h-4" />
@@ -57,7 +61,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
                   {user.name}
                 </p>
                 <p className="text-[11px] text-slate-500 font-medium capitalize">
-                  {user.role === 'admin' ? 'Administrator' : `ID: ${user.studentId}`}
+                  {user.role === 'admin'
+                    ? 'Administrator'
+                    : user.role === 'teacher'
+                    ? `Teacher • ${user.teacherId}`
+                    : `ID: ${user.studentId}`}
                 </p>
               </div>
             </div>

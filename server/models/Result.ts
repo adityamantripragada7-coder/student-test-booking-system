@@ -14,6 +14,10 @@ export interface IResult extends Document {
   slotDate?: string;
   slotTime?: string;
   syllabus?: string;
+  teacher?: Types.ObjectId;
+  teacherId?: string;
+  teacherName?: string;
+  submittedByRole?: 'admin' | 'teacher';
   testName: string;
   memoryGrade: GradeType;
   mistakesGrade: GradeType;
@@ -72,6 +76,28 @@ const ResultSchema = new Schema<IResult>(
     syllabus: {
       type: String,
       trim: true,
+    },
+    teacher: {
+      type: Schema.Types.ObjectId,
+      ref: 'Teacher',
+      index: true,
+    },
+    teacherId: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      index: true,
+    },
+    teacherName: {
+      type: String,
+      trim: true,
+      index: true,
+    },
+    submittedByRole: {
+      type: String,
+      enum: ['admin', 'teacher'],
+      default: 'admin',
+      index: true,
     },
     testName: {
       type: String,

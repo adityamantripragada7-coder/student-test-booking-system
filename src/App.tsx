@@ -5,10 +5,18 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { Login } from './pages/Login';
 import { AdminDashboard } from './pages/admin/Dashboard';
 import { AdminStudents } from './pages/admin/Students';
+import { AdminTeachers } from './pages/admin/Teachers';
 import { AdminTestSlots } from './pages/admin/TestSlots';
 import { AdminBookings } from './pages/admin/Bookings';
 import { AdminResults } from './pages/admin/Results';
+import { AdminTeacherResults } from './pages/admin/TeacherResults';
 import { AdminSettings } from './pages/admin/Settings';
+
+import { TeacherDashboard } from './pages/teacher/Dashboard';
+import { TeacherBookings } from './pages/teacher/Bookings';
+import { TeacherPostResults } from './pages/teacher/PostResults';
+import { TeacherResultHistory } from './pages/teacher/ResultHistory';
+import { TeacherProfile } from './pages/teacher/Profile';
 
 import { StudentDashboard } from './pages/student/Dashboard';
 import { StudentBookSlot } from './pages/student/BookSlot';
@@ -18,10 +26,16 @@ import { StudentProfile } from './pages/student/Profile';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
 
-const ProtectedLayout: React.FC<{ children: React.ReactNode; allowedRole: 'admin' | 'student' }> = ({
-  children,
-  allowedRole,
-}) => {
+const getRoleHomePath = (role?: string) => {
+  if (role === 'admin') return '/admin';
+  if (role === 'teacher') return '/teacher';
+  return '/student';
+};
+
+const ProtectedLayout: React.FC<{
+  children: React.ReactNode;
+  allowedRole: 'admin' | 'student' | 'teacher';
+}> = ({ children, allowedRole }) => {
   const { user, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -41,7 +55,7 @@ const ProtectedLayout: React.FC<{ children: React.ReactNode; allowedRole: 'admin
   }
 
   if (user.role !== allowedRole) {
-    return <Navigate to={user.role === 'admin' ? '/admin' : '/student'} replace />;
+    return <Navigate to={getRoleHomePath(user.role)} replace />;
   }
 
   return (
@@ -69,13 +83,15 @@ const RootRedirect: React.FC = () => {
   }
 
   if (!user) return <Navigate to="/login" replace />;
-  return <Navigate to={user.role === 'admin' ? '/admin' : '/student'} replace />;
+  return <Navigate to={getRoleHomePath(user.role)} replace />;
 };
 
 export const AppContent: React.FC = () => {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/teacher/login" element={<Login initialTab="teacher" initialTeacherMode="login" />} />
+      <Route path="/teacher/register" element={<Login initialTab="teacher" initialTeacherMode="register" />} />
 
       {/* Admin Protected Routes */}
       <Route
@@ -91,6 +107,14 @@ export const AppContent: React.FC = () => {
         element={
           <ProtectedLayout allowedRole="admin">
             <AdminStudents />
+          </ProtectedLayout>
+        }
+      />
+      <Route
+        path="/admin/teachers"
+        element={
+          <ProtectedLayout allowedRole="admin">
+            <AdminTeachers />
           </ProtectedLayout>
         }
       />
@@ -119,10 +143,60 @@ export const AppContent: React.FC = () => {
         }
       />
       <Route
+        path="/admin/teacher-results"
+        element={
+          <ProtectedLayout allowedRole="admin">
+            <AdminTeacherResults />
+          </ProtectedLayout>
+        }
+      />
+      <Route
         path="/admin/settings"
         element={
           <ProtectedLayout allowedRole="admin">
             <AdminSettings />
+          </ProtectedLayout>
+        }
+      />
+
+      {/* Teacher Protected Routes */}
+      <Route
+        path="/teacher"
+        element={
+          <ProtectedLayout allowedRole="teacher">
+            <TeacherDashboard />
+          </ProtectedLayout>
+        }
+      />
+      <Route
+        path="/teacher/bookings"
+        element={
+          <ProtectedLayout allowedRole="teacher">
+            <TeacherBookings />
+          </ProtectedLayout>
+        }
+      />
+      <Route
+        path="/teacher/post-results"
+        element={
+          <ProtectedLayout allowedRole="teacher">
+            <TeacherPostResults />
+          </ProtectedLayout>
+        }
+      />
+      <Route
+        path="/teacher/history"
+        element={
+          <ProtectedLayout allowedRole="teacher">
+            <TeacherResultHistory />
+          </ProtectedLayout>
+        }
+      />
+      <Route
+        path="/teacher/profile"
+        element={
+          <ProtectedLayout allowedRole="teacher">
+            <TeacherProfile />
           </ProtectedLayout>
         }
       />

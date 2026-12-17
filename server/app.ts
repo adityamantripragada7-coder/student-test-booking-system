@@ -16,6 +16,7 @@ import bookingRoutes from './routes/bookingRoutes.js';
 import resultRoutes from './routes/resultRoutes.js';
 import slokaRoutes from './routes/slokaRoutes.js';
 import answerRoutes from './routes/answerRoutes.js';
+import teacherRoutes from './routes/teacherRoutes.js';
 
 import { Student } from './models/Student.js';
 import { Booking } from './models/Booking.js';
@@ -23,6 +24,7 @@ import { Sloka } from './models/Sloka.js';
 import { StudentAnswer } from './models/StudentAnswer.js';
 import { Result } from './models/Result.js';
 import { TestSlot } from './models/TestSlot.js';
+import { Teacher } from './models/Teacher.js';
 
 dotenv.config();
 
@@ -105,15 +107,16 @@ app.get('/api/health', async (req: Request, res: Response) => {
 
   if (connected) {
     try {
-      const [students, bookings, slokas, answers, results, slots] = await Promise.all([
+      const [students, bookings, slokas, answers, results, slots, teachers] = await Promise.all([
         Student.countDocuments(),
         Booking.countDocuments({ status: 'active' }),
         Sloka.countDocuments({ isActive: true }),
         StudentAnswer.countDocuments(),
         Result.countDocuments(),
         TestSlot.countDocuments(),
+        Teacher.countDocuments(),
       ]);
-      counts = { students, activeBookings: bookings, slokas, submittedAnswers: answers, results, testSlots: slots };
+      counts = { students, activeBookings: bookings, slokas, submittedAnswers: answers, results, testSlots: slots, teachers };
     } catch (e: any) {
       counts = { error: e.message };
     }
@@ -147,6 +150,7 @@ app.use('/api/bookings', bookingRoutes);
 app.use('/api/results', resultRoutes);
 app.use('/api/slokas', slokaRoutes);
 app.use('/api/answers', answerRoutes);
+app.use('/api/teacher', teacherRoutes);
 
 // 404 Handler for undefined API routes
 app.use('/api/*', (req: Request, res: Response) => {

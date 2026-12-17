@@ -388,12 +388,21 @@ export const StudentDashboard: React.FC = () => {
             {latestResult ? (
               <div className="mt-5 space-y-4">
                 <div className="p-4 sm:p-5 bg-gradient-to-br from-slate-50 to-indigo-50/20 rounded-2xl border border-slate-200/70 space-y-4">
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Assessment</span>
-                      <h3 className="text-sm sm:text-base font-bold text-slate-900">{latestResult.testName}</h3>
+                      <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                        {latestResult.syllabus || latestResult.testName}
+                      </h3>
+                      {(latestResult.slotDate || latestResult.slotTime) && (
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {latestResult.slotDate ? `Date: ${latestResult.slotDate}` : ''}
+                          {latestResult.slotDate && latestResult.slotTime ? ' • ' : ''}
+                          {latestResult.slotTime ? `Slot: ${latestResult.slotTime}` : ''}
+                        </p>
+                      )}
                     </div>
-                    <span className="text-[11px] font-medium text-slate-400">
+                    <span className="text-[11px] font-medium text-slate-400 shrink-0">
                       Uploaded on {new Date(latestResult.dateUploaded || (latestResult as any).updatedAt || (latestResult as any).createdAt).toLocaleDateString()}
                     </span>
                   </div>

@@ -11,9 +11,12 @@ import {
   CalendarPlus,
   Award,
   User,
-  ShieldCheck,
-  GraduationCap,
   Sparkles,
+  UserCheck,
+  ClipboardCheck,
+  History,
+  Send,
+  LogOut,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -22,16 +25,28 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const { user, logout } = useAuth();
+  const role = user?.role;
+  const isAdmin = role === 'admin';
+  const isTeacher = role === 'teacher';
 
   const adminNavItems = [
     { name: 'Dashboard', path: '/admin', icon: LayoutDashboard },
     { name: 'Students', path: '/admin/students', icon: Users },
+    { name: 'Teachers', path: '/admin/teachers', icon: UserCheck },
     { name: 'Test Slots', path: '/admin/slots', icon: CalendarDays },
     { name: 'Bookings', path: '/admin/bookings', icon: BookmarkCheck },
     { name: 'Results', path: '/admin/results', icon: FileSpreadsheet },
+    { name: 'Teacher Results', path: '/admin/teacher-results', icon: ClipboardCheck },
     { name: 'Settings', path: '/admin/settings', icon: Settings },
+  ];
+
+  const teacherNavItems = [
+    { name: 'Dashboard', path: '/teacher', icon: LayoutDashboard },
+    { name: 'All Student Bookings', path: '/teacher/bookings', icon: BookmarkCheck },
+    { name: 'Post Results', path: '/teacher/post-results', icon: Send },
+    { name: 'Result History', path: '/teacher/history', icon: History },
+    { name: 'Profile', path: '/teacher/profile', icon: User },
   ];
 
   const studentNavItems = [
@@ -41,7 +56,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     { name: 'Profile', path: '/student/profile', icon: User },
   ];
 
-  const items = isAdmin ? adminNavItems : studentNavItems;
+  const items = isAdmin ? adminNavItems : isTeacher ? teacherNavItems : studentNavItems;
+  const workspaceLabel = isAdmin
+    ? 'Administrator Portal'
+    : isTeacher
+    ? 'Teacher Workspace'
+    : 'Student Workspace';
 
   return (
     <>
@@ -60,11 +80,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex flex-col h-full justify-between p-4">
+        <div className="flex flex-col h-full justify-between p-4 overflow-y-auto">
           <div className="space-y-6">
             <div className="px-3 pt-2 pb-1 flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {isAdmin ? 'Administrator Portal' : 'Student Workspace'}
+                {workspaceLabel}
               </span>
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="Cloud Active" />
             </div>
@@ -76,7 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                   <NavLink
                     key={item.path}
                     to={item.path}
-                    end={item.path === '/admin' || item.path === '/student'}
+                    end={item.path === '/admin' || item.path === '/student' || item.path === '/teacher'}
                     onClick={onClose}
                     className={({ isActive }) =>
                       `flex items-center space-x-3 px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium transition-all ${
@@ -91,11 +111,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                   </NavLink>
                 );
               })}
+
+              {isTeacher && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    logout();
+                  }}
+                  className="w-full flex items-center space-x-3 px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 transition-all text-left"
+                >
+                  <LogOut className="w-4 h-4 shrink-0 opacity-90" />
+                  <span>Logout</span>
+                </button>
+              )}
             </nav>
           </div>
 
           {/* Sidebar Footer Badge */}
-          <div className="p-3.5 bg-slate-900/80 rounded-2xl border border-slate-800 text-xs text-slate-400 space-y-1">
+          <div className="p-3.5 bg-slate-900/80 rounded-2xl border border-slate-800 text-xs text-slate-400 space-y-1 mt-4">
             <div className="flex items-center space-x-2 text-slate-200 font-bold">
               <Sparkles className="w-3.5 h-3.5 text-teal-400" />
               <span>EduTest Engine</span>

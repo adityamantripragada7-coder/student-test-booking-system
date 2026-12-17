@@ -1,12 +1,92 @@
 export interface User {
   id: string;
-  role: 'admin' | 'student';
+  role: 'admin' | 'student' | 'teacher';
   username?: string;
   studentId?: string;
+  teacherId?: string;
   name: string;
   email?: string;
   phone?: string;
+  approvalStatus?: 'pending' | 'approved' | 'rejected';
+  accountStatus?: 'active' | 'inactive';
   registrationDate?: string;
+}
+
+export interface Teacher {
+  _id: string;
+  teacherId: string;
+  name: string;
+  email?: string;
+  phone: string;
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+  accountStatus: 'active' | 'inactive';
+  rejectionReason?: string;
+  approvedAt?: string;
+  registrationDate: string;
+  createdAt: string;
+  resultsCount?: number;
+}
+
+export interface TeacherBookingRecord {
+  bookingId: string;
+  studentDbId: string;
+  studentId: string;
+  studentName: string;
+  studentPhone?: string;
+  syllabus: string;
+  testDate: string;
+  testDay?: string;
+  rawStartTime?: string;
+  testSlot: string;
+  slotTitle: string;
+  slotLocation?: string;
+  bookingStatus: string;
+  bookedAt: string;
+  resultId?: string | null;
+  resultStatus: 'Published' | 'Pending';
+  memoryGrade?: GradeType | null;
+  mistakesGrade?: GradeType | null;
+  teacherId?: string | null;
+  teacherName?: string | null;
+  dateUploaded?: string | null;
+}
+
+export interface TeacherResultRecord {
+  resultId: string;
+  bookingId: string;
+  studentId: string;
+  studentName: string;
+  studentPhone?: string;
+  syllabus: string;
+  testDate: string;
+  testDay?: string;
+  rawStartTime?: string;
+  testSlot: string;
+  memoryGrade: GradeType;
+  mistakesGrade: GradeType;
+  teacherId?: string;
+  teacherName?: string;
+  dateUploaded: string;
+  status: string;
+}
+
+export interface AdminTeacherResultRecord {
+  resultId: string;
+  bookingId: string;
+  studentName: string;
+  studentId: string;
+  syllabus: string;
+  phone?: string;
+  testDate: string;
+  testSlot: string;
+  slotTitle?: string;
+  slotLocation?: string;
+  memoryGrade: GradeType;
+  mistakesGrade: GradeType;
+  resultDate: string;
+  teacherDbId?: string;
+  teacherId: string;
+  teacherName: string;
 }
 
 export interface Student {
@@ -20,6 +100,7 @@ export interface Student {
 
 export type GradeType = 'A+' | 'A' | 'B+' | 'B' | 'C+' | 'C' | 'D' | 'Retest';
 export const GRADE_OPTIONS: GradeType[] = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D', 'Retest'];
+export const TEACHER_GRADE_OPTIONS: GradeType[] = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'Retest'];
 
 export interface TestSlot {
   _id: string;
@@ -57,6 +138,10 @@ export interface Result {
   slotDate?: string;
   slotTime?: string;
   syllabus?: string;
+  teacher?: Teacher | string;
+  teacherId?: string;
+  teacherName?: string;
+  submittedByRole?: 'admin' | 'teacher';
   testName: string;
   memoryGrade: GradeType;
   mistakesGrade: GradeType;

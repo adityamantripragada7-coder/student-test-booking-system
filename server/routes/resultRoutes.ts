@@ -89,6 +89,9 @@ router.get('/booked-students', authenticateToken, requireAdmin, async (req: Auth
         resultStatus: 'Published',
         memoryGrade: r.memoryGrade || r.grade,
         mistakesGrade: r.mistakesGrade || r.grade,
+        teacherId: r.teacherId || null,
+        teacherName: r.teacherName || null,
+        submittedByRole: r.submittedByRole || 'admin',
         dateUploaded: r.dateUploaded,
       });
     }
@@ -254,17 +257,37 @@ router.get('/my', authenticateToken, requireStudent, async (req: AuthRequest, re
     })
       .populate('slot', 'testTitle testDate startTime endTime location')
       .populate('booking', 'syllabus bookedAt status')
+      .populate('teacher', 'teacherId name')
       .lean();
 
+    // Enrich with resolved booking/slot metadata while keeping original fields
+    const enrichedResults = results.map((r: any) => {
+      const slotObj = r.slot && typeof r.slot === 'object' ? r.slot : null;
+      const bookingObj = r.booking && typeof r.booking === 'object' ? r.booking : null;
+      const teacherObj = r.teacher && typeof r.teacher === 'object' ? r.teacher : null;
+
+      return {
+        ...r,
+        slotDate: slotObj?.testDate || r.slotDate || '',
+        slotTime: slotObj?.startTime
+          ? `${slotObj.startTime}${slotObj.endTime ? ` - ${slotObj.endTime}` : ''}`
+          : (r.slotTime || ''),
+        slotTitle: slotObj?.testTitle || r.slotTitle || r.testName || '',
+        syllabus: bookingObj?.syllabus || r.syllabus || '',
+        teacherName: teacherObj?.name || r.teacherName || '',
+        teacherId: teacherObj?.teacherId || r.teacherId || '',
+      };
+    });
+
     // Sort strictly by recently uploaded evaluation timestamp (latest upload first)
-    results.sort((a: any, b: any) => {
+    enrichedResults.sort((a: any, b: any) => {
       const timeA = new Date(a.dateUploaded || a.updatedAt || a.createdAt || 0).getTime();
       const timeB = new Date(b.dateUploaded || b.updatedAt || b.createdAt || 0).getTime();
       return timeB - timeA;
     });
 
-    const latestResult = results.length > 0 ? results[0] : null;
-    return res.json({ success: true, latestResult, history: results });
+    const latestResult = enrichedResults.length > 0 ? enrichedResults[0] : null;
+    return res.json({ success: true, latestResult, history: enrichedResults });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }

@@ -8,6 +8,7 @@ interface AuthContextType {
   hasAdmin: boolean | null;
   loginAdmin: (token: string, userData: User) => void;
   loginStudent: (token: string, userData: User) => void;
+  loginTeacher: (token: string, userData: User) => void;
   updateUser: (userData: User) => void;
   logout: () => void;
   refreshSetupStatus: () => Promise<void>;
@@ -77,6 +78,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(userData);
   };
 
+  const loginTeacher = (token: string, userData: User) => {
+    setAuthToken(token);
+    setUser(userData);
+  };
+
   const updateUser = (userData: User) => {
     setUser(userData);
   };
@@ -94,6 +100,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         hasAdmin,
         loginAdmin,
         loginStudent,
+        loginTeacher,
         updateUser,
         logout,
         refreshSetupStatus: checkSetupStatus,
